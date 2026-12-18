@@ -4,6 +4,10 @@ import { DynamoDBDocumentClient, GetCommand, ScanCommand } from '@aws-sdk/lib-dy
 const MAX_DISTANCE_KM = 5;
 const MAX_AGE_MINUTES = 60;
 const EARTH_RADIUS_KM = 6371;
+const GROUND_STATION_IDS = {
+  'ground-a': '5626',
+  'ground-b': '5610',
+};
 const GROUNDS_TABLE = process.env.GROUNDS_TABLE || 'Grounds';
 const STATIONS_TABLE = process.env.STATIONS_TABLE || 'Stations';
 
@@ -99,8 +103,15 @@ export async function handler(event) {
       return { ...noDataResult(groundId, ground, ['Ground location unavailable']), inputOrder };
     }
 
+    const preferredStationId = Object.hasOwn(GROUND_STATION_IDS, groundId)
+      ? GROUND_STATION_IDS[groundId]
+      : null;
     const nearestStation = stations
-      .filter((station) => Number.isFinite(station.aqi) && isValidLocation(station))
+      .filter((station) => (
+        Number.isFinite(station.value ?? station.aqi ?? station.pm25)
+        && isValidLocation(station)
+        && (!preferredStationId || String(station.stationId) === preferredStationId)
+      ))
       .map((station) => ({
         station,
         distance: haversineDistanceKm(ground, station),
@@ -108,11 +119,16 @@ export async function handler(event) {
       .sort((a, b) => a.distance - b.distance)[0];
 
     if (!nearestStation) {
-      return { ...noDataResult(groundId, ground, ['No station with an AQI value']), inputOrder };
+      const issue = preferredStationId
+        ? `Station ${preferredStationId} is unavailable or has no AQI value`
+        : 'No station with an AQI value';
+      return { ...noDataResult(groundId, ground, [issue]), inputOrder };
     }
 
     const { station, distance } = nearestStation;
-    const updatedAt = station.lastUpdated ? new Date(station.lastUpdated).getTime() : Number.NaN;
+    const readingValue = station.value ?? station.aqi ?? station.pm25;
+    const timestamp = station.timestamp ?? station.reading_timestamp ?? station.fetchedAt;
+    const updatedAt = new Date(timestamp).getTime();
     const age = Number.isFinite(updatedAt) ? Math.max(0, (now - updatedAt) / 60000) : null;
     const issues = [];
 
@@ -127,14 +143,14 @@ export async function handler(event) {
     const result = {
       groundName: ground.name ?? groundId,
       stationName: station.name ?? station.stationId ?? null,
-      aqi: station.aqi,
+      aqi: readingValue,
       distanceKm: Math.round(distance * 10) / 10,
       ageMinutes: age === null ? null : Math.round(age * 10) / 10,
       reliable,
       issues,
       status: reliable ? 'reliable' : 'low confidence',
     };
-    if (station.pm25 !== undefined && station.pm25 !== null) result.pm25 = station.pm25;
+    if (readingValue !== undefined && readingValue !== null) result.pm25 = readingValue;
 
     return { ...result, inputOrder };
   });

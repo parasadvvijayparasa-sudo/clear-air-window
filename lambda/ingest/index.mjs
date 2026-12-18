@@ -73,13 +73,11 @@ export async function handler() {
   }
 
   const stations = await getStations();
-  let updated = 0;
-
-  for (const station of stations) {
+  const updatedStations = await Promise.all(stations.map(async (station) => {
     const stationId = station.locationId ?? station.stationId;
     if (stationId === undefined || stationId === null || String(stationId).trim() === '') {
       console.warn('Skipping station without a stationId or locationId');
-      continue;
+      return false;
     }
 
     try {
@@ -99,7 +97,7 @@ export async function handler() {
 
       if (!primaryReading) {
         console.info(`No AQI or PM2.5 reading for station ${stationId}; skipping`);
-        continue;
+        return false;
       }
 
       const updates = {
@@ -109,11 +107,13 @@ export async function handler() {
       if (pm25Reading) updates.pm25 = pm25Reading.value;
 
       await updateStation(String(stationId), updates);
-      updated += 1;
+      return true;
     } catch (error) {
       console.error(`Failed to ingest readings for station ${stationId}:`, error);
+      return false;
     }
-  }
+  }));
+  const updated = updatedStations.filter(Boolean).length;
 
   return { processed: stations.length, updated };
 }
