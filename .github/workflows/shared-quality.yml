@@ -1,0 +1,50 @@
+name: Shared Quality Checks
+
+on:
+  workflow_call:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install, Lint, Test, and Build
+        run: |
+          if [ -f package.json ]; then
+            npm ci
+            npm run lint --if-present
+            npm test --if-present
+            npm run build --if-present
+          else
+            echo "No package.json found; base check passed."
+          fi
+
+      - name: Run Cypress End-to-End Tests
+        if: hashFiles('cypress.config.*', 'cypress/**') != ''
+        uses: cypress-io/github-action@v6
+        with:
+          install: false
+          start: npm start --if-present
+          wait-on: http://localhost:3000
+          wait-on-timeout: 120
+
+      - name: Run Accessibility Check (axe-core)
+        run: |
+          if [ -f index.html ]; then
+            npx --yes serve -l 8080 . >/dev/null 2>&1 &
+            SERVE_PID=$!
+            sleep 2
+            npx --yes pa11y --runner axe http://localhost:8080 || EXIT_CODE=$?
+            kill $SERVE_PID 2>/dev/null || true
+            exit ${EXIT_CODE:-0}
+          else
+            echo "No root index.html found; skipping static axe check."
+          fi
+          
