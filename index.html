@@ -1,9 +1,257 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Clear Air Window</title>
-  </head>
-  <body></body>
-</html>
+<title>Clear Air Window</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Prototype that compares air quality at two campus cricket grounds using the nearest monitoring station to each, flags readings that are far away or old, and recommends the clearer ground. Uses sample data.">
+<style>
+/* Plain layout: one column, a table, and one recommendation line. */
+:root {
+  --bg: #07111f; --fg: #edf8ff; --muted: #a4bacb; --line: rgba(179, 220, 244, .2);
+  --ok: #8de6ca; --warn: #ffd27b; --accent: #9bdfff;
+  color-scheme: dark;
+}
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px;
+  min-height: 100vh;
+  box-sizing: border-box;
+  overflow-x: hidden;
+  position: relative;
+  isolation: isolate;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: -30% 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 100%, rgba(86, 174, 218, .19), transparent 47%),
+    radial-gradient(ellipse at 14% 20%, rgba(52, 126, 179, .22), transparent 40%),
+    radial-gradient(ellipse at 86% 28%, rgba(111, 190, 220, .12), transparent 36%),
+    radial-gradient(1px 1px at 20px 30px, rgba(255, 255, 255, .92) 98%, transparent),
+    radial-gradient(2px 2px at 80px 120px, rgba(220, 245, 255, .9) 98%, transparent),
+    radial-gradient(3px 3px at 160px 70px, rgba(255, 255, 255, .82) 98%, transparent),
+    radial-gradient(1px 1px at 65px 190px, rgba(220, 245, 255, .85) 98%, transparent),
+    radial-gradient(2px 2px at 205px 155px, rgba(255, 255, 255, .76) 98%, transparent),
+    radial-gradient(4px 4px at 125px 225px, rgba(230, 249, 255, .78) 98%, transparent);
+  background-size: auto, auto, auto, 120px 145px, 190px 210px, 260px 275px, 340px 310px, 440px 390px, 560px 490px;
+  animation: snowfall 12s linear infinite;
+}
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  left: -5%;
+  bottom: -1px;
+  width: 110%;
+  height: min(42vh, 360px);
+  opacity: .96;
+  background:
+    linear-gradient(155deg, transparent 0 26%, rgba(218, 247, 255, .48) 26.2% 26.6%, transparent 26.9%),
+    linear-gradient(25deg, transparent 0 43%, rgba(224, 249, 255, .55) 43.2% 43.6%, transparent 43.9%),
+    radial-gradient(ellipse at 50% 100%, rgba(232, 249, 255, .96), transparent 58%),
+    linear-gradient(160deg, #173b58 5%, #a9e3f7 44%, #e8faff 65%, #4f9abd 100%);
+  clip-path: polygon(0 100%, 0 64%, 8% 77%, 17% 49%, 23% 69%, 34% 30%, 40% 67%, 50% 43%, 58% 72%, 69% 25%, 76% 65%, 86% 39%, 93% 70%, 100% 53%, 100% 100%);
+  filter: drop-shadow(0 -10px 24px rgba(112, 203, 244, .25));
+}
+@keyframes snowfall {
+  from { background-position: 0 0, 0 0, 0 0, 0 -145px, 0 -210px, 0 -275px, 0 -310px, 0 -390px, 0 -490px; }
+  to { background-position: 0 0, 0 0, 0 0, 65px 145px, -45px 210px, 85px 275px, -70px 310px, 55px 390px, -95px 490px; }
+}
+main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: clamp(20px, 5vw, 40px);
+  border: 1px solid rgba(195, 231, 250, .2);
+  border-radius: 22px;
+  background: linear-gradient(145deg, rgba(10, 28, 46, .76), rgba(11, 35, 54, .56));
+  box-shadow: 0 24px 80px rgba(0, 0, 0, .35), inset 0 1px rgba(255, 255, 255, .08);
+  backdrop-filter: blur(12px);
+  position: relative;
+}
+main::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(2px 2px at 22px 35px, rgba(255, 255, 255, .75) 98%, transparent),
+    radial-gradient(1px 1px at 100px 95px, rgba(223, 246, 255, .8) 98%, transparent),
+    radial-gradient(3px 3px at 180px 45px, rgba(255, 255, 255, .62) 98%, transparent),
+    radial-gradient(2px 2px at 245px 155px, rgba(226, 247, 255, .7) 98%, transparent);
+  background-size: 210px 180px, 280px 260px, 350px 300px, 430px 390px;
+  animation: card-snow 16s linear infinite;
+}
+main > * { position: relative; z-index: 1; }
+@keyframes card-snow {
+  from { background-position: 0 -180px, 0 -260px, 0 -300px, 0 -390px; }
+  to { background-position: 55px 180px, -40px 260px, 75px 300px, -60px 390px; }
+}
+h1 { font-size: 20px; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 20px; }
+.rec {
+  border-left: 3px solid var(--ok); border-radius: 0 12px 12px 0;
+  padding: 8px 12px; margin: 0 0 20px;
+  background: rgba(117, 208, 222, .08);
+}
+.rec.none { border-color: var(--warn); background: rgba(255, 199, 101, .08); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; min-width: 700px; table-layout: fixed; }
+th, td { text-align: left; padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; background: rgba(159, 220, 244, .06); }
+.tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; background: rgba(255, 255, 255, .04); }
+.tag.ok { color: var(--ok); }
+.tag.warn { color: var(--warn); }
+.issues { color: var(--muted); font-size: 12px; margin-top: 4px; overflow-wrap: anywhere; }
+.wrap {
+  overflow-x: auto;
+  border: 1px solid rgba(195, 231, 250, .16);
+  border-radius: 14px;
+  background: rgba(4, 17, 29, .38);
+  box-shadow: inset 0 1px rgba(255, 255, 255, .035);
+}
+th:nth-child(1), td:nth-child(1) { width: 19%; }
+th:nth-child(2), td:nth-child(2) { width: 18%; }
+th:nth-child(3), td:nth-child(3) { width: 8%; }
+th:nth-child(4), td:nth-child(4) { width: 12%; }
+th:nth-child(5), td:nth-child(5) { width: 15%; }
+th:nth-child(6), td:nth-child(6) { width: 28%; }
+tbody tr { transition: background-color .2s ease; }
+tbody tr:hover { background: rgba(159, 220, 244, .08); }
+@media (max-width: 820px) {
+  .wrap { overflow: visible; }
+  table { min-width: 0; display: block; }
+  thead { display: none; }
+  tbody { display: grid; gap: 12px; }
+  tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 1px solid rgba(195, 231, 250, .18);
+    border-radius: 12px;
+    background: rgba(159, 220, 244, .035);
+  }
+  tbody td {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: auto !important;
+    min-width: 0;
+    border-bottom: 1px solid rgba(195, 231, 250, .1);
+    padding: 10px 12px;
+  }
+  tbody td::before {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  tbody td:nth-child(1)::before { content: "Ground"; }
+  tbody td:nth-child(2)::before { content: "Nearest station"; }
+  tbody td:nth-child(3)::before { content: "AQI"; }
+  tbody td:nth-child(4)::before { content: "Distance"; }
+  tbody td:nth-child(5)::before { content: "Last reported"; }
+  tbody td:nth-child(6)::before { content: "Confidence"; }
+}
+.note { color: var(--muted); font-size: 12px; margin-top: 20px; }
+@media (prefers-reduced-motion: reduce) {
+  body::before, main::before { animation: none; }
+}
+</style>
+
+<main>
+  <h1>Clear Air Window</h1>
+  <p class="sub">Sample data. Each ground uses its nearest air-quality station. Readings that are far away or old are flagged.</p>
+
+  <div id="rec" class="rec"></div>
+
+  <div class="wrap">
+    <table>
+      <thead>
+        <tr><th>Ground</th><th>Nearest station</th><th>AQI</th><th>Distance</th><th>Last reported</th><th>Confidence</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <p class="note">Rules used: a station is "far" over <span id="maxKm"></span> km, and a reading is "old" over <span id="maxAge"></span> minutes. Both thresholds are choices for this prototype and can be changed at the top of the script.</p>
+</main>
+
+<script>
+// Thresholds: change these to tune what counts as far or old.
+const MAX_KM = 5;
+const MAX_AGE_MIN = 60;
+
+// Sample data. Replace with live station data later.
+const GROUNDS = [
+  {
+    name: "Ground A (main gate)", lat: 28.6139, lon: 77.2090,
+    stations: [{ name: "Gate monitor", lat: 28.6184, lon: 77.2090, aqi: 180, pm25: 75, minutesAgo: 10 }]
+  },
+  {
+    name: "Ground B (back campus)", lat: 28.6139, lon: 77.2090,
+    stations: [{ name: "City station", lat: 28.7219, lon: 77.2090, aqi: 120, pm25: 45, minutesAgo: 240 }]
+  }
+];
+
+function haversineKm(a, b) {
+  const R = 6371, rad = d => d * Math.PI / 180;
+  const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function assess(ground) {
+  const usable = ground.stations.filter(s => s.aqi != null && s.aqi >= 0 && s.aqi <= 500);
+  if (!usable.length) return { ground: ground.name, status: "no-data" };
+
+  const s = usable
+    .map(st => ({ ...st, km: haversineKm(ground, st) }))
+    .sort((x, y) => x.km - y.km)[0];
+
+  const issues = [];
+  if (s.km > MAX_KM) issues.push(`station is ${s.km.toFixed(1)} km away`);
+  if (s.minutesAgo > MAX_AGE_MIN) issues.push(`last updated ${Math.round(s.minutesAgo / 60)} h ago`);
+
+  return { ground: ground.name, status: "ok", station: s.name, aqi: s.aqi, km: s.km, minutesAgo: s.minutesAgo, reliable: issues.length === 0, issues };
+}
+
+// Self-check: the distance between Ground A and its station should be about 0.5 km.
+console.assert(Math.abs(haversineKm(GROUNDS[0], GROUNDS[0].stations[0]) - 0.5) < 0.05, "distance check failed");
+
+const results = GROUNDS.map(assess);
+const reliable = results.filter(r => r.status === "ok" && r.reliable).sort((a, b) => a.aqi - b.aqi);
+const others = results.filter(r => !(r.status === "ok" && r.reliable));
+
+const rec = document.getElementById("rec");
+if (reliable.length) {
+  rec.textContent = `Recommended: ${reliable[0].ground}, AQI ${reliable[0].aqi}, from a station ${reliable[0].km.toFixed(1)} km away, updated recently.`;
+} else {
+  rec.className = "rec none";
+  rec.textContent = "No ground has a reliable reading right now. Compare with care.";
+}
+
+const rows = document.getElementById("rows");
+for (const r of [...reliable, ...others]) {
+  const tr = document.createElement("tr");
+  if (r.status === "no-data") {
+    tr.innerHTML = `<td>${r.ground}</td><td>No usable reading</td><td>—</td><td>—</td><td>—</td><td><span class="tag warn">No data</span></td>`;
+  } else {
+    const ageTxt = r.minutesAgo < 60 ? `${r.minutesAgo} min ago` : `${Math.round(r.minutesAgo / 60)} h ago`;
+    const tag = r.reliable ? `<span class="tag ok">Reliable</span>` : `<span class="tag warn">Low confidence</span>`;
+    const issues = r.issues.length ? `<div class="issues">${r.issues.join("; ")}</div>` : "";
+    const near = r.km <= MAX_KM;
+    const where = `<span class="tag ${near ? "ok" : "warn"}">${near ? "Near" : "Far"}</span>`;
+    tr.innerHTML = `<td>${r.ground}</td><td>${r.station}</td><td>${r.aqi}</td><td>${r.km.toFixed(1)} km ${where}</td><td>${ageTxt}</td><td>${tag}${issues}</td>`;
+  }
+  rows.appendChild(tr);
+}
+
+document.getElementById("maxKm").textContent = MAX_KM;
+document.getElementById("maxAge").textContent = MAX_AGE_MIN;
+</script>
