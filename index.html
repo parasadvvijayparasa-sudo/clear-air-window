@@ -190,6 +190,15 @@ function addTag(cell, text, style) {
   cell.appendChild(tag);
 }
 
+function addEmptyRow(text) {
+  const row = document.createElement("tr");
+  const cell = document.createElement("td");
+  cell.colSpan = 6;
+  cell.textContent = text;
+  row.appendChild(cell);
+  rows.appendChild(row);
+}
+
 function groundStationId(ground) {
   const groundId = String(ground.groundId ?? ground.id ?? "").toLowerCase();
   const groundName = String(ground.name ?? ground.groundName ?? "").toLowerCase();
@@ -342,6 +351,7 @@ function renderReadings(data) {
     row.appendChild(confidenceCell);
     rows.appendChild(row);
   }
+  if (readings.length === 0) addEmptyRow("No readings available.");
 }
 
 function readCachedReadings() {
@@ -374,10 +384,8 @@ async function loadReadings() {
   } catch (error) {
     console.error("Could not load readings:", error);
     if (!latestData) {
-      const statusRow = document.createElement("tr");
-      const statusCell = addCell(statusRow, "No readings available.");
-      statusCell.colSpan = 6;
-      rows.replaceChildren(statusRow);
+      rows.replaceChildren();
+      addEmptyRow("No readings available.");
       rec.className = "rec none";
       rec.textContent = "Could not load readings. Try again later.";
     }
