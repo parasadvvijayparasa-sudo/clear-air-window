@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <title>Clear Air Window</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="claude:search" content="Prototype that compares air quality at two campus cricket grounds using the nearest monitoring station to each, flags readings that are far away or old, and recommends the clearer ground. Uses sample data.">
@@ -68,13 +69,13 @@ main {
   padding: clamp(20px, 5vw, 40px);
   border: 1px solid rgba(195, 231, 250, .2);
   border-radius: 22px;
-  background: linear-gradient(145deg, rgba(10, 28, 46, .76), rgba(11, 35, 54, .56));
+  background: var(--bg);
   box-shadow: 0 24px 80px rgba(0, 0, 0, .35), inset 0 1px rgba(255, 255, 255, .08);
   backdrop-filter: blur(12px);
   position: relative;
 }
 main::before {
-  content: "";
+  content: none;
   position: absolute;
   inset: 0;
   z-index: 0;
@@ -204,6 +205,15 @@ function addTag(cell, text, style) {
   tag.className = `tag ${style}`;
   tag.textContent = text;
   cell.appendChild(tag);
+}
+
+function addEmptyRow(text) {
+  const row = document.createElement("tr");
+  const cell = document.createElement("td");
+  cell.colSpan = 6;
+  cell.textContent = text;
+  row.appendChild(cell);
+  rows.appendChild(row);
 }
 
 function groundStationId(ground) {
@@ -358,6 +368,7 @@ function renderReadings(data) {
     row.appendChild(confidenceCell);
     rows.appendChild(row);
   }
+  if (readings.length === 0) addEmptyRow("No readings available.");
 }
 
 function readCachedReadings() {
@@ -391,6 +402,7 @@ async function loadReadings() {
     console.error("Could not load readings:", error);
     if (!latestData) {
       rows.replaceChildren();
+      addEmptyRow("No reading data available.");
       rec.className = "rec none";
       rec.textContent = "Could not load readings. Try again later.";
     }
