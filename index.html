@@ -1,4 +1,6 @@
 <!doctype html>
+<html lang="en">
+<head>
 <title>Clear Air Window</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="claude:search" content="Prototype that compares air quality at two campus cricket grounds using the nearest monitoring station to each, flags readings that are far away or old, and recommends the clearer ground. Uses sample data.">
@@ -68,30 +70,10 @@ main {
   padding: clamp(20px, 5vw, 40px);
   border: 1px solid rgba(195, 231, 250, .2);
   border-radius: 22px;
-  background: linear-gradient(145deg, rgba(10, 28, 46, .76), rgba(11, 35, 54, .56));
+  background: #0b2336;
   box-shadow: 0 24px 80px rgba(0, 0, 0, .35), inset 0 1px rgba(255, 255, 255, .08);
   backdrop-filter: blur(12px);
   position: relative;
-}
-main::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background:
-    radial-gradient(2px 2px at 22px 35px, rgba(255, 255, 255, .75) 98%, transparent),
-    radial-gradient(1px 1px at 100px 95px, rgba(223, 246, 255, .8) 98%, transparent),
-    radial-gradient(3px 3px at 180px 45px, rgba(255, 255, 255, .62) 98%, transparent),
-    radial-gradient(2px 2px at 245px 155px, rgba(226, 247, 255, .7) 98%, transparent);
-  background-size: 210px 180px, 280px 260px, 350px 300px, 430px 390px;
-  animation: card-snow 16s linear infinite;
-}
-main > * { position: relative; z-index: 1; }
-@keyframes card-snow {
-  from { background-position: 0 -180px, 0 -260px, 0 -300px, 0 -390px; }
-  to { background-position: 55px 180px, -40px 260px, 75px 300px, -60px 390px; }
 }
 h1 { font-size: 20px; margin: 0 0 4px; }
 .sub { color: var(--muted); margin: 0 0 20px; }
@@ -161,10 +143,12 @@ tbody tr:hover { background: rgba(159, 220, 244, .08); }
 }
 .note { color: var(--muted); font-size: 12px; margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) {
-  body::before, main::before { animation: none; }
+  body::before { animation: none; }
 }
 </style>
+</head>
 
+<body>
 <main>
   <h1>Clear Air Window</h1>
   <p class="sub">Each ground uses its nearest air-quality station. Readings show PM2.5 concentration and station confidence.</p>
@@ -176,7 +160,7 @@ tbody tr:hover { background: rgba(159, 220, 244, .08); }
       <thead>
         <tr><th>Ground</th><th>Nearest station</th><th>PM2.5 (µg/m³)</th><th>Distance</th><th>Last reported</th><th>Confidence</th></tr>
       </thead>
-      <tbody id="rows"></tbody>
+      <tbody id="rows"><tr><td colspan="6">Loading readings…</td></tr></tbody>
     </table>
   </div>
 
@@ -390,7 +374,10 @@ async function loadReadings() {
   } catch (error) {
     console.error("Could not load readings:", error);
     if (!latestData) {
-      rows.replaceChildren();
+      const statusRow = document.createElement("tr");
+      const statusCell = addCell(statusRow, "No readings available.");
+      statusCell.colSpan = 6;
+      rows.replaceChildren(statusRow);
       rec.className = "rec none";
       rec.textContent = "Could not load readings. Try again later.";
     }
@@ -404,3 +391,5 @@ simulateStale.addEventListener("change", () => {
 });
 loadReadings();
 </script>
+</body>
+</html>
