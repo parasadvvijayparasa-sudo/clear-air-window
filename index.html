@@ -164,17 +164,15 @@ tbody tr:hover { background: rgba(159, 220, 244, .08); }
     </table>
   </div>
 
+  <p class="note">PM2.5 is the fine dust in the air, measured in micrograms per cubic metre (µg/m³). Higher numbers mean more smog, and it is the main pollutant that makes air harmful to breathe.</p>
   <p class="note">Best practice window: Afternoon (1:00–4:00 PM) is typically lower in PM2.5 than early morning or late evening — re-check before heading out.</p>
   <p class="note"><label><input id="simulateStale" type="checkbox"> Demo mode: Simulate stale reading (4h delay)</label></p>
 </main>
 
 <script>
 const API_URL = "https://tczlgltdqascnvveeja37hg2ru0uajxn.lambda-url.ap-southeast-2.on.aws/";
-const CACHE_KEY = "clear-air-window.latest-readings.v1";
 const rec = document.getElementById("rec");
 const rows = document.getElementById("rows");
-const simulateStale = document.getElementById("simulateStale");
-let latestData = null;
 
 function addCell(row, text) {
   const cell = document.createElement("td");
@@ -199,204 +197,59 @@ function addEmptyRow(text) {
   rows.appendChild(row);
 }
 
-function groundStationId(ground) {
-  const groundId = String(ground.groundId ?? ground.id ?? "").toLowerCase();
-  const groundName = String(ground.name ?? ground.groundName ?? "").toLowerCase();
-  if (groundId === "ground-a" || /ground\s*a|dtu sports ground/.test(groundName)) return "5626";
-  if (groundId === "ground-b" || /ground\s*b|dtu campus park/.test(groundName)) return "5610";
-  return null;
-}
-
-function hasStationId(station, stationId) {
-  const identifiers = [station.stationId, station.locationId, station.id];
-  if (identifiers.some(id => String(id ?? "") === stationId)) return true;
-  const name = String(station.stationName ?? station.name ?? "");
-  const stationName = stationId === "5626" ? "DTU, Delhi - CPCB" : "North Campus, DU, Delhi - IMD";
-  return name.includes(stationId) || name.toLowerCase().includes(stationName.toLowerCase());
-}
-
-function isStation5610(ground, station) {
-  return hasStationId(station, "5610") || groundStationId(ground) === "5610";
-}
-
-function normalizedGrounds(data) {
-  const grounds = Array.isArray(data.groundComparisons) ? data.groundComparisons : data.grounds;
-  if (!Array.isArray(grounds)) throw new Error("Compare API response has no grounds list");
-
-  return grounds.map(ground => {
-    const stations = Array.isArray(ground.stations)
-      ? ground.stations
-      : ground.stationName
-        ? [{
-          stationName: ground.stationName,
-          stationId: ground.stationId,
-          value: ground.value ?? ground.pm25,
-          distanceKm: ground.distanceKm,
-          ageMinutes: ground.ageMinutes,
-        }]
-        : [];
-    const preferredId = groundStationId(ground);
-    const preferred = preferredId && stations.find(station => hasStationId(station, preferredId));
-    const station = preferred || stations.reduce((nearest, candidate) => {
-      return !nearest || Number(candidate.distanceKm) < Number(nearest.distanceKm) ? candidate : nearest;
-    }, null);
-
-    return {
-      name: ground.name ?? ground.groundName ?? "Ground",
-      ground,
-      station,
-    };
-  });
-}
-
-function confidenceFor(distanceKm, ageMinutes) {
-  if (distanceKm <= 2 && ageMinutes <= 120) return "high";
-  if (distanceKm <= 5 && ageMinutes <= 180) return "medium";
-  return "low";
-}
-
 function renderReadings(data) {
-  const readings = normalizedGrounds(data).map(reading => {
-    if (!reading.station) return { ...reading, confidence: "low" };
-
-    const station = { ...reading.station };
-    const rawAge = Number(station.ageMinutes);
-    let ageMinutes = station.ageMinutes !== null && station.ageMinutes !== undefined && Number.isFinite(rawAge)
-      ? rawAge
-      : null;
-    const simulatedStale = simulateStale.checked && isStation5610(reading.ground, station);
-    if (simulatedStale) {
-      ageMinutes = ageMinutes === null ? 240 : ageMinutes + 240;
-    }
-
-    const distance = Number(station.distanceKm);
-    const distanceKm = station.distanceKm !== null && station.distanceKm !== undefined && Number.isFinite(distance)
-      ? distance
-      : null;
-    return {
-      ...reading,
-      station,
-      ageMinutes,
-      distanceKm,
-      value: station.value ?? station.pm25 ?? null,
-      simulatedStale,
-      confidence: distanceKm === null || ageMinutes === null
-        ? "low"
-        : confidenceFor(distanceKm, ageMinutes),
-    };
-  });
-  const reliable = readings
-    .filter(reading => (
-      reading.station
-      && reading.confidence === "high"
-      && reading.value !== null
-      && reading.value !== undefined
-      && Number.isFinite(Number(reading.value))
-    ))
-    .sort((a, b) => Number(a.value) - Number(b.value));
-
   rows.replaceChildren();
-  if (reliable.length) {
+  if (data.recommendedGroundName !== null) {
     rec.className = "rec";
-    rec.textContent = `Recommended: ${reliable[0].name}, PM2.5 ${reliable[0].value} µg/m³.`;
+    rec.textContent = `Recommended: ${data.recommendedGroundName}`;
   } else {
     rec.className = "rec none";
     rec.textContent = "No ground has a reliable reading right now. Compare with care.";
   }
-  if (simulateStale.checked) {
-    rec.textContent += " Demo mode: station 5610 is simulated 4 hours older.";
-  }
 
-  for (const reading of readings) {
+  for (const ground of data.grounds) {
     const row = document.createElement("tr");
-    addCell(row, reading.name);
-    if (!reading.station) {
-      addCell(row, "No station available");
-      addCell(row, "—");
-      addCell(row, "—");
-      addCell(row, "—");
-      const confidenceCell = document.createElement("td");
-      addTag(confidenceCell, "Low confidence", "warn");
-      row.appendChild(confidenceCell);
-      rows.appendChild(row);
-      continue;
-    }
+    addCell(row, ground.groundName);
+    addCell(row, ground.stationName);
+    addCell(row, ground.aqi === null ? "—" : `${ground.aqi}`);
 
-    addCell(row, reading.station.stationName ?? reading.station.name ?? "Unknown station");
-    addCell(row, reading.value === null ? "—" : `${reading.value}`);
+    const distanceCell = addCell(row, `${ground.distanceKm} km `);
+    const near = ground.distanceKm <= 5;
+    addTag(distanceCell, near ? "Near" : "Far", near ? "ok" : "warn");
 
-    const distanceCell = addCell(row, reading.distanceKm === null ? "—" : `${reading.distanceKm.toFixed(1)} km `);
-    if (reading.distanceKm !== null) {
-      const near = reading.distanceKm <= 5;
-      addTag(distanceCell, near ? "Near" : "Far", near ? "ok" : "warn");
-    }
-
-    addCell(row, reading.ageMinutes === null
-      ? "—"
-      : reading.ageMinutes < 60
-        ? `${reading.ageMinutes} min ago`
-        : `${Math.round(reading.ageMinutes / 60)} h ago`);
+    addCell(row, ground.ageMinutes < 60
+      ? `${ground.ageMinutes} min ago`
+      : `${Math.round(ground.ageMinutes / 60)} h ago`);
 
     const confidenceCell = document.createElement("td");
-    const confidenceLabel = reading.confidence === "high"
-      ? "Reliable"
-      : reading.confidence === "medium"
-        ? "Medium confidence"
-        : "Low confidence";
-    addTag(
-      confidenceCell,
-      reading.simulatedStale ? `${confidenceLabel} (demo stale)` : confidenceLabel,
-      reading.confidence === "high" ? "ok" : "warn"
-    );
+    addTag(confidenceCell, ground.reliable ? "Reliable" : "Low confidence", ground.reliable ? "ok" : "warn");
+    if (ground.issues?.length) {
+      const issues = document.createElement("div");
+      issues.className = "issues";
+      issues.textContent = ground.issues.join(", ");
+      confidenceCell.appendChild(issues);
+    }
     row.appendChild(confidenceCell);
     rows.appendChild(row);
   }
-  if (readings.length === 0) addEmptyRow("No readings available.");
-}
-
-function readCachedReadings() {
-  try {
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) {
-      const data = JSON.parse(cached);
-      normalizedGrounds(data);
-      return data;
-    }
-  } catch (error) {
-    console.warn("Could not read cached readings:", error);
-  }
-  return null;
+  if (data.grounds.length === 0) addEmptyRow("No readings available.");
 }
 
 async function loadReadings() {
   try {
-    const response = await fetch(`${API_URL}?grounds=ground-a,ground-b`);
+    const response = await fetch(API_URL + "?grounds=ground-a,ground-b");
     if (!response.ok) throw new Error(`Compare API returned HTTP ${response.status}`);
     const data = await response.json();
-    normalizedGrounds(data);
-    latestData = data;
-    renderReadings(latestData);
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(data));
-    } catch (error) {
-      console.warn("Could not cache readings:", error);
-    }
+    renderReadings(data);
   } catch (error) {
     console.error("Could not load readings:", error);
-    if (!latestData) {
-      rows.replaceChildren();
-      addEmptyRow("No readings available.");
-      rec.className = "rec none";
-      rec.textContent = "Could not load readings. Try again later.";
-    }
+    rows.replaceChildren();
+    addEmptyRow("No readings available.");
+    rec.className = "rec none";
+    rec.textContent = "Could not load readings. Try again later.";
   }
 }
 
-latestData = readCachedReadings();
-if (latestData) renderReadings(latestData);
-simulateStale.addEventListener("change", () => {
-  if (latestData) renderReadings(latestData);
-});
 loadReadings();
 </script>
 </body>
